@@ -10,6 +10,7 @@ const helmet = require("helmet");
 const authRoutes = require("./routes/authRoutes");
 const consultasRoutes = require("./routes/consultasRoutes");
 const adminUsuariosRoutes = require("./routes/adminUsuariosRoutes");
+const adminRespaldosRoutes = require("./routes/adminRespaldosRoutes");
 
 const obtenerOrigenesPermitidos = () => {
     const configurados = (process.env.CORS_ORIGINS || "")
@@ -63,6 +64,7 @@ const crearApp = () => {
     app.use("/api/auth", authRoutes);
     app.use("/api/consultas", consultasRoutes);
     app.use("/api/admin/usuarios", adminUsuariosRoutes);
+    app.use("/api/admin/respaldos", adminRespaldosRoutes);
 
     app.use((error, req, res, next) => {
         if (error.type === "entity.too.large") {

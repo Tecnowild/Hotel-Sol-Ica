@@ -87,6 +87,7 @@ test('muestra la opción para instalar la PWA dentro del dashboard', async () =>
   window.history.pushState({}, '', '/dashboard');
   render(<App />);
 
+  await screen.findByText('Sesión activa');
   expect(
     await screen.findByRole('button', { name: /Instalar aplicación/i })
   ).toBeInTheDocument();
@@ -270,6 +271,20 @@ test('el administrador ve el CRUD de usuarios aunque el módulo no esté listado
     await screen.findByRole('button', { name: /administración del sistema/i })
   );
   expect(screen.getByRole('button', { name: 'Usuarios' })).toBeInTheDocument();
+});
+
+test('el administrador puede abrir el módulo de copias de seguridad', async () => {
+  crearSesion([]);
+  window.history.pushState({}, '', '/dashboard');
+  render(<App />);
+
+  await userEvent.click(
+    await screen.findByRole('button', { name: /administración del sistema/i })
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Copias de seguridad' }));
+
+  expect(await screen.findByRole('heading', { name: 'Copia de seguridad' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Generar y descargar' })).toBeInTheDocument();
 });
 
 test('Ayuda está disponible desde el pie del menú para cualquier rol con sesión', async () => {

@@ -182,6 +182,22 @@ Vitals, busca LCP ≤ 2.5 s, INP ≤ 200 ms y CLS ≤ 0.1. Consulta la
 [guía de flujos de Lighthouse](https://github.com/GoogleChrome/lighthouse/blob/main/docs/user-flows.md)
 y [PageSpeed Insights](https://pagespeed.web.dev/).
 
+### Copias de seguridad desde el panel
+
+Un administrador puede abrir **Administración > Copias de seguridad** y
+descargar un archivo JSON con los registros de las tablas configuradas para el
+sistema, incluidos los inactivos. La API vuelve a validar la sesión y el rol de
+administrador; configura `SUPABASE_SERVICE_ROLE_KEY` únicamente en el entorno
+del backend (`backend/.env` en desarrollo), nunca en el frontend.
+
+El archivo contiene datos personales y hashes de credenciales. El campo
+heredado `usuario.clave` se entrega vacío. Protege el archivo y limita su acceso
+a personal autorizado. Este JSON sirve como exportación de datos, pero no es un
+dump restaurable de PostgreSQL: no incluye esquema, funciones, políticas ni
+archivos de Supabase Storage, y el proyecto no ofrece una función para
+restaurarlo. La tabla opcional `usuario_credencial` se omite si todavía no
+existe; los demás errores detienen la exportación para evitar una copia parcial.
+
 ### Respaldos de Supabase
 
 Respalda la base de datos completa, no solo el usuario administrador, para

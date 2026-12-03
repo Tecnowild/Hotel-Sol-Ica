@@ -62,6 +62,17 @@ test("returns a client error for malformed JSON", async () => {
     });
 });
 
+test("requires authentication before allowing backup downloads", async () => {
+    const response = await fetch(`${baseUrl}/api/admin/respaldos`);
+
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await response.json(), {
+        success: false,
+        message: "Se requiere una sesión activa."
+    });
+});
+
 test("allows configured browser origins and omits CORS access for others", async () => {
     const permitida = await fetch(baseUrl, {
         headers: { Origin: "https://hotel.example" }

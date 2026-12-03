@@ -18,6 +18,7 @@ const Reportes = lazy(() => import("./Reportes"));
 const Consumos = lazy(() => import("./Consumos"));
 const HistorialTrazabilidad = lazy(() => import("./HistorialTrazabilidad"));
 const CentroAyuda = lazy(() => import("./CentroAyuda"));
+const Respaldos = lazy(() => import("./Respaldos"));
 
 const MODULO_POR_VISTA = {
     checkinout: "RECEPCION",
@@ -49,7 +50,8 @@ const MODULO_POR_VISTA = {
     rol: "USUARIOS",
     rol_permiso: "USUARIOS",
     usuario_rol: "USUARIOS",
-    usuarios: "USUARIOS"
+    usuarios: "USUARIOS",
+    respaldos: "USUARIOS"
 };
 
 const MENU_CATEGORIAS = [
@@ -130,6 +132,7 @@ const MENU_CATEGORIAS = [
             { clave: "rol_permiso", nombre: "Permisos por rol", icono: "bi-key" },
             { clave: "usuario_rol", nombre: "Roles de usuarios", icono: "bi-person-check" },
             { clave: "usuarios", nombre: "Usuarios", icono: "bi-person-gear" },
+            { clave: "respaldos", nombre: "Copias de seguridad", icono: "bi-database-down" },
         ],
     },
 ];
@@ -155,7 +158,7 @@ const Dashboard = () => {
     );
     const puedeAcceder = (clave) => {
         const modulo = MODULO_POR_VISTA[clave];
-        if (clave === "usuarios") {
+        if (clave === "usuarios" || clave === "respaldos") {
             return rolesUsuario.has("ADMINISTRADOR");
         }
         if (!modulo || !modulosPermitidos.has(modulo)) {
@@ -629,6 +632,8 @@ const Dashboard = () => {
                     {vista === "reportes" && puedeAcceder(vista) && <Reportes />}
 
                     {vista === "auditoria" && puedeAcceder(vista) && <HistorialTrazabilidad />}
+
+                    {vista === "respaldos" && puedeAcceder(vista) && <Respaldos />}
 
                     {vista !== "dashboard" && vista !== "auditoria" && puedeAcceder(vista) && ENTIDADES[vista] && (
                         <CrudModule
