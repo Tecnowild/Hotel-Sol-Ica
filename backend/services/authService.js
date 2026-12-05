@@ -44,10 +44,16 @@ const autenticarUsuario = async (logeo, clave) => {
     }
 
     const permisos = await obtenerPermisosUsuario(usuario.id_usuario);
+    const esCliente = String(usuario.tipo_usuario || "").trim().toUpperCase() === "CLIENTE"
+        && String(usuario.tipo_usuario_estado) === "1"
+        && (usuario.id_empleado === null || usuario.id_empleado === undefined);
     const datosUsuario = {
         id_usuario: usuario.id_usuario,
         id_tipousuario: usuario.id_tipousuario,
         id_empleado: usuario.id_empleado,
+        id_cliente: usuario.id_cliente ?? null,
+        email: usuario.email ?? null,
+        es_cliente: esCliente,
         logeo: usuario.logeo,
         estado: usuario.estado
     };

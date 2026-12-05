@@ -3,6 +3,9 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import "./services/pwaInstall";
 import Login from "./views/Login";
+import RegistroCliente from "./views/RegistroCliente";
+import PortalPublico from "./views/PortalPublico";
+import CuentaCliente from "./views/CuentaCliente";
 import {
     cerrarSesion,
     verificarSesionRemota
@@ -10,7 +13,7 @@ import {
 
 const Dashboard = lazy(() => import("./views/Dashboard"));
 
-const RutaProtegida = ({ children }) => {
+const RutaProtegida = ({ children, tipo }) => {
     const [verificando, setVerificando] = useState(true);
     const [sesionValida, setSesionValida] = useState(false);
 
@@ -20,7 +23,14 @@ const RutaProtegida = ({ children }) => {
         verificarSesionRemota()
             .then((sesion) => {
                 if (activa) {
-                    setSesionValida(Boolean(sesion));
+                    const roles = sesion?.roles || [];
+                    const usuario = sesion?.usuario;
+                    const esCliente = typeof usuario?.es_cliente === "boolean"
+                        ? usuario.es_cliente
+                        : Boolean(usuario?.id_cliente);
+                    setSesionValida(tipo === "cliente"
+                        ? esCliente && roles.length === 0
+                        : roles.length > 0 && !esCliente);
                 }
             })
             .catch((error) => {
@@ -39,7 +49,7 @@ const RutaProtegida = ({ children }) => {
         return () => {
             activa = false;
         };
-    }, []);
+    }, [tipo]);
 
     if (verificando) {
         return (
@@ -51,7 +61,8 @@ const RutaProtegida = ({ children }) => {
         );
     }
 
-    return sesionValida ? children : <Navigate to="/login" replace />;
+    if (sesionValida) return children;
+    return <Navigate to={tipo === "cliente" ? "/login" : "/"} replace />;
 };
 
 function App() {
@@ -59,14 +70,25 @@ function App() {
         <BrowserRouter>
             <Routes>
 
-                <Route
-                    path="/"
-                    element={<Navigate to="/login" replace />}
-                />
+                <Route path="/" element={<PortalPublico />} />
 
                 <Route
                     path="/login"
                     element={<Login />}
+                />
+
+                <Route
+                    path="/registro"
+                    element={<RegistroCliente />}
+                />
+
+                <Route
+                    path="/mi-cuenta"
+                    element={
+                        <RutaProtegida tipo="cliente">
+                            <CuentaCliente />
+                        </RutaProtegida>
+                    }
                 />
 
                 <Route
@@ -81,7 +103,7 @@ function App() {
                                 </main>
                             }
                         >
-                            <RutaProtegida>
+                            <RutaProtegida tipo="personal">
                                 <Dashboard />
                             </RutaProtegida>
                         </Suspense>

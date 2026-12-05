@@ -25,26 +25,65 @@ const obtenerClienteUsuario = () => {
     }
 };
 
+const esColumnaClienteNoDisponible = (error) =>
+    ["42703", "PGRST204"].includes(error?.code) &&
+    String(error.message || "").includes("id_cliente");
+const esColumnaEmailNoDisponible = (error) =>
+    ["42703", "PGRST204"].includes(error?.code) &&
+    String(error.message || "").includes("email");
+
 const buscarUsuarioPorLogeo = async (logeo) => {
     const { cliente, privado } = obtenerClienteUsuario();
-    const { data: usuario, error } = await cliente
-        .from("usuario")
-        .select(`
-            id_usuario,
-            id_tipousuario,
-            id_empleado,
-            logeo,
-            clave,
-            estado
-        `)
-        .eq("logeo", logeo)
-        .maybeSingle();
+    const consultaUsuario = ({ incluirCliente, incluirEmail }) => {
+        const columnas = [
+            "id_usuario",
+            "id_tipousuario",
+            "id_empleado",
+            ...(incluirCliente ? ["id_cliente"] : []),
+            ...(incluirEmail ? ["email"] : []),
+            "logeo",
+            "clave",
+            "estado"
+        ].join(",");
+        return cliente
+            .from("usuario")
+            .select(columnas)
+            .eq("logeo", logeo)
+            .maybeSingle();
+    };
 
+    let resultado;
+    for (const opciones of [
+        { incluirCliente: true, incluirEmail: true },
+        { incluirCliente: true, incluirEmail: false },
+        { incluirCliente: false, incluirEmail: true },
+        { incluirCliente: false, incluirEmail: false }
+    ]) {
+        resultado = await consultaUsuario(opciones);
+        if (!resultado.error) break;
+        if (
+            !esColumnaClienteNoDisponible(resultado.error)
+            && !esColumnaEmailNoDisponible(resultado.error)
+        ) throw resultado.error;
+    }
+    const { data: usuario, error } = resultado;
     if (error) throw error;
-    if (!usuario || !privado) {
-        return usuario
-            ? { ...usuario, clave_hash: null, credencialDisponible: false }
-            : null;
+    if (!usuario) return null;
+
+    const { data: tipoUsuario, error: errorTipo } = await cliente
+        .from("tipo_usuario")
+        .select("n_tipousuario,estado")
+        .eq("id_tipousuario", usuario.id_tipousuario)
+        .maybeSingle();
+    if (errorTipo) throw errorTipo;
+    if (!privado) {
+        return {
+            ...usuario,
+            tipo_usuario: tipoUsuario?.n_tipousuario || "",
+            tipo_usuario_estado: tipoUsuario?.estado || null,
+            clave_hash: null,
+            credencialDisponible: false
+        };
     }
 
     const { data: credencial, error: errorCredencial } = await cliente
@@ -64,6 +103,8 @@ const buscarUsuarioPorLogeo = async (logeo) => {
 
     return {
         ...usuario,
+        tipo_usuario: tipoUsuario?.n_tipousuario || "",
+        tipo_usuario_estado: tipoUsuario?.estado || null,
         clave_hash: credencial?.clave_hash || null,
         credencialDisponible: !errorCredencial
     };
@@ -104,5 +145,6 @@ const guardarHashClave = async (idUsuario, claveHash) => {
 module.exports = {
     buscarUsuarioActivoPorId,
     buscarUsuarioPorLogeo,
+    esColumnaClienteNoDisponible,
     guardarHashClave
 };

@@ -115,7 +115,7 @@ test("crea una cuenta del personal con un único rol desde el CRUD estándar", a
     await userEvent.click(await screen.findByRole("button", { name: "Nuevo" }));
 
     await userEvent.type(screen.getByLabelText("Usuario *"), "recepcion2");
-    expect(screen.getByLabelText("Tipo de usuario *").querySelector('option[value="2"]')).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Tipo de usuario *").querySelector('option[value="2"]')).toBeInTheDocument();
     expect(screen.getByLabelText("Rol *").querySelector('option[value="3"]')).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText("Tipo de usuario *"), "1");
     await userEvent.selectOptions(screen.getByLabelText("Empleado *"), "5");
@@ -128,9 +128,65 @@ test("crea una cuenta del personal con un único rol desde el CRUD estándar", a
         id_tipousuario: 1,
         id_empleado: 5,
         id_rol: 2,
+        email: null,
         clave: "clave-segura-123",
     }));
     expect(insertar).not.toHaveBeenCalled();
+});
+
+test("crea una cuenta CLIENTE solo con usuario, correo y contraseña", async () => {
+    render(<CrudModule entidadKey="usuarios" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Nuevo" }));
+
+    await userEvent.type(screen.getByLabelText("Usuario *"), "luis.huaman");
+    await userEvent.selectOptions(screen.getByLabelText("Tipo de usuario *"), "2");
+    expect(screen.queryByLabelText("Empleado *")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Rol *")).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Correo electrónico *"), "luis@example.com");
+    await userEvent.type(screen.getByLabelText("Contraseña inicial / nueva *"), "clave-segura-123");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(crearUsuarioAdmin).toHaveBeenCalledWith({
+        logeo: "luis.huaman",
+        id_tipousuario: 2,
+        id_empleado: null,
+        id_rol: null,
+        email: "luis@example.com",
+        clave: "clave-segura-123",
+    }));
+});
+
+test("carga y actualiza el correo de una cuenta CLIENTE al editarla", async () => {
+    listarUsuariosAdmin.mockResolvedValue({
+        data: [{
+            id_usuario: 18,
+            logeo: "luis.huaman",
+            id_tipousuario: 2,
+            id_empleado: null,
+            id_cliente: 8,
+            id_rol: null,
+            email: "luis@example.com",
+        }],
+        total: 1,
+        pagina: 1,
+        totalPaginas: 1,
+    });
+    render(<CrudModule entidadKey="usuarios" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Editar" }));
+
+    expect(screen.getByLabelText("Correo electrónico *")).toHaveValue("luis@example.com");
+    await userEvent.clear(screen.getByLabelText("Correo electrónico *"));
+    await userEvent.type(screen.getByLabelText("Correo electrónico *"), "luis2@example.com");
+    await userEvent.click(screen.getByRole("button", { name: "Actualizar" }));
+
+    await waitFor(() => expect(actualizarUsuarioAdmin).toHaveBeenCalledWith(18, {
+        logeo: "luis.huaman",
+        id_tipousuario: 2,
+        id_empleado: null,
+        id_rol: null,
+        email: "luis2@example.com",
+        clave: null,
+    }));
 });
 
 test("permite editar datos/rol y dejar vacía la contraseña para conservarla", async () => {
@@ -140,6 +196,7 @@ test("permite editar datos/rol y dejar vacía la contraseña para conservarla", 
             logeo: "recepcion",
             id_tipousuario: 1,
             id_empleado: 5,
+            id_cliente: null,
             id_rol: 2,
         }],
         total: 1,
@@ -156,6 +213,7 @@ test("permite editar datos/rol y dejar vacía la contraseña para conservarla", 
         id_tipousuario: 1,
         id_empleado: 5,
         id_rol: 2,
+        email: null,
         clave: null,
     }));
 });

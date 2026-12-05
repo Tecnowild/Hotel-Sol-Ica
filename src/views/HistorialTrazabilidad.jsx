@@ -160,7 +160,7 @@ const HistorialTrazabilidad = () => {
 
     return (
         <div className="space-y-6">
-            <header className="flex flex-wrap items-start justify-between gap-4">
+            <header className="module-workbench-header flex flex-wrap items-start justify-between gap-4">
                 <div>
                     <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">
                         <i className="bi bi-shield-check" aria-hidden="true"></i>

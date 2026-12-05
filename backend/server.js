@@ -11,6 +11,8 @@ const authRoutes = require("./routes/authRoutes");
 const consultasRoutes = require("./routes/consultasRoutes");
 const adminUsuariosRoutes = require("./routes/adminUsuariosRoutes");
 const adminRespaldosRoutes = require("./routes/adminRespaldosRoutes");
+const adminPortalPublicoRoutes = require("./routes/adminPortalPublicoRoutes");
+const portalPublicoRoutes = require("./routes/portalPublicoRoutes");
 
 const obtenerOrigenesPermitidos = () => {
     const configurados = (process.env.CORS_ORIGINS || "")
@@ -48,7 +50,7 @@ const crearApp = () => {
         origin: (origen, callback) => {
             callback(null, !origen || origenesPermitidos.has(origen));
         },
-        methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allowedHeaders: ["Content-Type", "Authorization"],
         maxAge: 600
     }));
@@ -65,6 +67,8 @@ const crearApp = () => {
     app.use("/api/consultas", consultasRoutes);
     app.use("/api/admin/usuarios", adminUsuariosRoutes);
     app.use("/api/admin/respaldos", adminRespaldosRoutes);
+    app.use("/api/admin/portal-publico", adminPortalPublicoRoutes);
+    app.use("/api/portal", portalPublicoRoutes);
 
     app.use((error, req, res, next) => {
         if (error.type === "entity.too.large") {

@@ -468,7 +468,7 @@ const Pagos = () => {
 
     return (
         <div>
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+            <div className="module-workbench-header mb-6 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                     <div className="module-icon">
                         <i className="bi bi-cash-coin"></i>

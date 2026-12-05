@@ -1,6 +1,9 @@
 const {
     autenticarUsuario
 } = require("../services/authService");
+const {
+    registrarCliente
+} = require("../services/registroClienteService");
 
 const login = async (req, res) => {
 
@@ -68,7 +71,30 @@ const obtenerSesion = (req, res) => {
     });
 };
 
+const registroCliente = async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+        await registrarCliente(req.body || {});
+        return res.status(201).json({
+            success: true,
+            message: "Cuenta de cliente creada correctamente."
+        });
+    } catch (error) {
+        console.error("Error al registrar cuenta de cliente:", error);
+        const status = error.status || 500;
+        return res.status(status).json({
+            success: false,
+            message: status === 503
+                ? error.message
+                : status >= 500
+                ? "No se pudo completar el registro."
+                : error.message
+        });
+    }
+};
+
 module.exports = {
     login,
-    obtenerSesion
+    obtenerSesion,
+    registroCliente
 };

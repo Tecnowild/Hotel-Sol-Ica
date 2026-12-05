@@ -330,7 +330,7 @@ const Reservas = ({ onVerReservas }) => {
 
     return (
         <div>
-            <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+            <header className="module-workbench-header mb-6 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                     <div className="module-icon">
                         <i className="bi bi-calendar-check"></i>

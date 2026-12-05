@@ -22,12 +22,59 @@ import {
 } from "../services/adminUsuariosService";
 import { obtenerSesion } from "../services/authSession";
 
+const TEMA_POR_ENTIDAD = {
+    checkinout: "operations",
+    reservas: "operations",
+    solicitudes_web: "operations",
+    reservas_lista: "operations",
+    huespedes: "comfort",
+    habitaciones: "comfort",
+    servicios: "comfort",
+    pagos: "finance",
+    apertura_caja: "finance",
+    movimiento_caja: "finance",
+    caja: "finance",
+    concepto_caja: "finance",
+    tipo_movimiento_caja: "finance",
+    facturacion: "sales",
+    venta: "sales",
+    detalle_venta: "sales",
+    factura: "sales",
+    boleta: "sales",
+    reportes: "reports",
+    auditoria: "reports",
+    empleados: "people",
+    empresa: "people",
+    departamento: "people",
+    provincia: "people",
+    tipo_usuario: "admin",
+    modulo: "admin",
+    rol: "admin",
+    rol_permiso: "admin",
+    usuario_rol: "admin",
+    usuarios: "admin",
+    configuracion_portal: "admin",
+    respaldos: "admin",
+    ayuda: "support"
+};
+
+const AREA_POR_TEMA = {
+    operations: "Recepción y reservas",
+    comfort: "Habitaciones y huéspedes",
+    finance: "Finanzas y caja",
+    sales: "Ventas y comprobantes",
+    reports: "Reportes y auditoría",
+    people: "Personal y organización",
+    admin: "Administración del sistema",
+    support: "Centro de ayuda"
+};
+
 // Módulo CRUD genérico: sirve para cualquier entidad de config/entidades.js
 const CrudModule = ({ entidadKey, onCurrentUserDeleted }) => {
 
     const entidad = ENTIDADES[entidadKey];
     const { tabla, pk, campos } = entidad;
-    const camposFormulario = campos.filter((c) => !c.oculto);
+    const camposFormularioCompleto = campos.filter((c) => !c.oculto);
     const visibles = campos.filter((c) => !c.oculto && !c.soloFormulario);
     const soloLectura = Boolean(entidad.soloLectura);
     const columnas = visibles.length + (soloLectura ? 0 : 1);
@@ -71,6 +118,9 @@ const CrudModule = ({ entidadKey, onCurrentUserDeleted }) => {
         id_distrito: "",
     });
     const [personaEmpleadoExistente, setPersonaEmpleadoExistente] = useState(false);
+    const camposFormulario = camposFormularioCompleto.filter(
+        (campo) => !campo.visibleSi || campo.visibleSi(valores, refs)
+    );
 
     const [toast, setToast] = useState(null);
 
@@ -217,7 +267,7 @@ const CrudModule = ({ entidadKey, onCurrentUserDeleted }) => {
 
     const abrirEditar = (fila) => {
         const v = {};
-        camposFormulario.forEach((c) => {
+        camposFormularioCompleto.forEach((c) => {
             let x = fila[c.name] ?? "";
             if (c.type === "date" && x) x = String(x).slice(0, 10);
             v[c.name] = x;
@@ -387,9 +437,16 @@ const CrudModule = ({ entidadKey, onCurrentUserDeleted }) => {
                 }
                 continue;
             }
+            if (c.visibleSi && !c.visibleSi(valores, refs)) {
+                datos[c.name] = null;
+                continue;
+            }
             let v = String(valores[c.name] ?? "").trim();
 
-            const requerido = c.required && !(editandoId && c.requiredOnCreate);
+            const requeridoCampo = Boolean(
+                c.required || c.requiredSi?.(valores, refs)
+            );
+            const requerido = requeridoCampo && !(editandoId && c.requiredOnCreate);
             if (requerido && !v) {
                 avisar(`El campo "${c.label}" es obligatorio.`, false);
                 return null;
@@ -534,7 +591,8 @@ const CrudModule = ({ entidadKey, onCurrentUserDeleted }) => {
     };
 
     const inputClase =
-        "w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100";
+        "module-input w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-100";
+    const temaModulo = TEMA_POR_ENTIDAD[entidadKey] || "operations";
 
     // Datos de la paginación para el pie de tabla
     const mostrarDesde = total === 0 ? 0 : (pagina - 1) * pageSize + 1;
@@ -555,40 +613,65 @@ const CrudModule = ({ entidadKey, onCurrentUserDeleted }) => {
         || String(tipoIdentidadSeleccionado?.abreviatura || "").toUpperCase() === "DNI";
 
     return (
-        <div>
+        <div
+            className={`module-page module-theme-${temaModulo}`}
+            data-module={entidadKey}
+        >
 
             {/* Encabezado */}
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                    <div className="module-icon">
-                        <i className={`bi ${entidad.icono}`}></i>
-                    </div>
-                    <div>
-                        <h2 className="text-xl font-bold text-slate-900">{entidad.titulo}</h2>
-                        <p className="text-sm text-gray-500">{entidad.descripcion}</p>
+            <section className="module-banner">
+                <div className="module-banner-content">
+                    <p className="module-banner-kicker">
+                        <span className="module-banner-kicker-dot"></span>
+                        Hotel Sol Ica <span aria-hidden="true">/</span> {AREA_POR_TEMA[temaModulo]}
+                    </p>
+                    <div className="module-banner-heading">
+                        <span className="module-banner-icon" aria-hidden="true">
+                            <i className={`bi ${entidad.icono}`}></i>
+                        </span>
+                        <div className="min-w-0">
+                            <h2 className="font-['Playfair_Display'] text-2xl font-bold text-slate-950 sm:text-3xl">
+                                {entidad.titulo}
+                            </h2>
+                            <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">
+                                {entidad.descripcion}
+                            </p>
+                        </div>
                     </div>
                 </div>
 
-                {!soloLectura && (
-                    <button
-                        onClick={abrirNuevo}
-                        className="rounded-xl bg-blue-800 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-900"
-                    >
-                        <i className="bi bi-plus-lg mr-2"></i>
-                        Nuevo
-                    </button>
-                )}
-                {soloLectura && (
-                    <span className="rounded-full bg-slate-200 px-4 py-2 text-xs font-semibold text-slate-600">
-                        <i className="bi bi-lock mr-2"></i>
-                        Solo lectura
-                    </span>
-                )}
-            </div>
+                <div className="module-banner-side">
+                    <div className="module-banner-art" aria-hidden="true">
+                        <i className={`bi ${entidad.icono}`}></i>
+                    </div>
+
+                    <div className="module-banner-actions">
+                        <p className="module-record-count" aria-live="polite">
+                            <strong>{cargando ? "…" : total.toLocaleString("es-PE")}</strong>
+                            <span>{cargando ? "Consultando" : "registros activos"}</span>
+                        </p>
+                        {!soloLectura && (
+                            <button
+                                onClick={abrirNuevo}
+                                className="module-primary rounded-xl px-5 py-3 text-sm font-semibold text-white"
+                            >
+                                <i className="bi bi-plus-lg mr-2" aria-hidden="true"></i>
+                                Nuevo
+                            </button>
+                        )}
+                        {soloLectura && (
+                            <span className="module-readonly-badge">
+                                <i className="bi bi-lock mr-2" aria-hidden="true"></i>
+                                Solo lectura
+                            </span>
+                        )}
+                    </div>
+                </div>
+            </section>
 
             {/* Formulario */}
             {!soloLectura && formAbierto && (
-                <section className="mb-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+                <section className="module-panel mb-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
                     <h3 className="mb-4 font-semibold text-slate-900">
                         {editandoId ? `Editar ${entidad.titulo.toLowerCase()}` : `Nuevo registro de ${entidad.titulo.toLowerCase()}`}
                     </h3>
@@ -736,6 +819,9 @@ const CrudModule = ({ entidadKey, onCurrentUserDeleted }) => {
 
                     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                         {camposFormulario.map((c) => {
+                            const requeridoCampo = Boolean(
+                                c.required || c.requiredSi?.(valores, refs)
+                            );
                             const referenciaAutocompletado = c.autocompletarDesde
                                 ? (refs[c.autocompletarDesde.tabla] || []).find(
                                     (fila) => String(fila[c.autocompletarDesde.pk]) ===
@@ -791,7 +877,7 @@ const CrudModule = ({ entidadKey, onCurrentUserDeleted }) => {
 
                             return (
                             <label key={c.name} className="block text-xs font-semibold text-slate-700">
-                                {c.label}{c.required && (!editandoId || !c.requiredOnCreate) && " *"}
+                                {c.label}{requeridoCampo && (!editandoId || !c.requiredOnCreate) && " *"}
 
                                 {c.type === "select" ? (
                                     <>
@@ -810,7 +896,7 @@ const CrudModule = ({ entidadKey, onCurrentUserDeleted }) => {
                                         )}
                                         <select
                                             name={c.name}
-                                            aria-label={`${c.label}${c.required && (!editandoId || !c.requiredOnCreate) ? " *" : ""}`}
+                                            aria-label={`${c.label}${requeridoCampo && (!editandoId || !c.requiredOnCreate) ? " *" : ""}`}
                                             value={valores[c.name] ?? ""}
                                             onChange={cambiar}
                                             className={`${inputClase} mt-1.5 font-normal`}
@@ -838,7 +924,7 @@ const CrudModule = ({ entidadKey, onCurrentUserDeleted }) => {
                                     <input
                                         name={c.name}
                                         type={c.type}
-                                        aria-label={`${c.label}${c.required && (!editandoId || !c.requiredOnCreate) ? " *" : ""}`}
+                                        aria-label={`${c.label}${requeridoCampo && (!editandoId || !c.requiredOnCreate) ? " *" : ""}`}
                                         min={c.min}
                                         step={c.type === "number" ? "0.01" : undefined}
                                         minLength={c.minLength}
@@ -883,7 +969,7 @@ const CrudModule = ({ entidadKey, onCurrentUserDeleted }) => {
                             <button
                                 onClick={guardar}
                                 disabled={guardando}
-                                className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                                className="module-primary rounded-xl px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
                             >
                                 Guardar
                             </button>
@@ -891,7 +977,7 @@ const CrudModule = ({ entidadKey, onCurrentUserDeleted }) => {
                             <button
                                 onClick={actualizarRegistro}
                                 disabled={guardando}
-                                className="rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+                                className="module-primary rounded-xl px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
                             >
                                 Actualizar
                             </button>
@@ -915,7 +1001,11 @@ const CrudModule = ({ entidadKey, onCurrentUserDeleted }) => {
             )}
 
             {/* Búsqueda y filtros */}
-            <div className="mb-4 flex flex-wrap items-center gap-3">
+            <div className="module-filter-bar mb-4 flex flex-wrap items-center gap-3">
+                <div className="module-filter-label">
+                    <i className="bi bi-funnel" aria-hidden="true"></i>
+                    <span>Explorar registros</span>
+                </div>
                 {(entidad.buscarEn || []).length > 0 && (
                     <div className="relative min-w-[240px] flex-1">
                         <i className="bi bi-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
@@ -957,9 +1047,9 @@ const CrudModule = ({ entidadKey, onCurrentUserDeleted }) => {
             </div>
 
             {/* Listado */}
-            <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+            <section className="module-panel overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
                 <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
+                    <table className="module-table w-full text-left text-sm">
                         <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
                             <tr>
                                 {visibles.map((c) => (
@@ -979,8 +1069,20 @@ const CrudModule = ({ entidadKey, onCurrentUserDeleted }) => {
                                 </tr>
                             ) : filas.length === 0 ? (
                                 <tr>
-                                    <td colSpan={columnas} className="px-5 py-10 text-center text-gray-400">
-                                        {busquedaDebounced || hayFiltrosActivos ? "Sin resultados" : "Sin registros"}
+                                    <td colSpan={columnas} className="px-5 py-12 text-center text-gray-500">
+                                        <span className="module-empty-state">
+                                            <i className={`bi ${entidad.icono}`} aria-hidden="true"></i>
+                                            <span>
+                                                <strong>
+                                                    {busquedaDebounced || hayFiltrosActivos ? "No encontramos coincidencias" : "Aún no hay registros"}
+                                                </strong>
+                                                <small>
+                                                    {busquedaDebounced || hayFiltrosActivos
+                                                        ? "Prueba con otros términos o filtros."
+                                                        : "Los registros de este módulo aparecerán aquí."}
+                                                </small>
+                                            </span>
+                                        </span>
                                     </td>
                                 </tr>
                             ) : (
@@ -1065,7 +1167,7 @@ const CrudModule = ({ entidadKey, onCurrentUserDeleted }) => {
                             aria-current={n === pagina ? "page" : undefined}
                             className={
                                 n === pagina
-                                    ? "rounded-lg bg-blue-800 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+                                    ? "module-current-page rounded-lg px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
                                     : claseBotonPag
                             }
                         >

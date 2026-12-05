@@ -24,7 +24,7 @@ const Respaldos = () => {
 
     return (
         <section className="mx-auto max-w-4xl">
-            <div className="mb-6">
+            <div className="module-workbench-header mb-6">
                 <p className="text-sm font-semibold uppercase tracking-wide text-blue-800">
                     Administración del sistema
                 </p>

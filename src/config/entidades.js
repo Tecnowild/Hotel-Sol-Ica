@@ -17,6 +17,13 @@
 const nombrePersona = (r) =>
   `${r.nombre} ${r.ap_paterno} ${r.ap_materno || ""} (${r.n_documento})`.replace("  ", " ");
 
+const esTipoClienteSeleccionado = (valores, refs) => {
+  const tipo = (refs.tipo_usuario || []).find(
+    (fila) => String(fila.id_tipousuario) === String(valores.id_tipousuario)
+  );
+  return String(tipo?.n_tipousuario || "").toUpperCase().includes("CLIENTE");
+};
+
 export const ENTIDADES = {
   // HUÉSPEDES -> tabla persona (el cliente se vincula a una persona)
   huespedes: {
@@ -560,7 +567,7 @@ export const ENTIDADES = {
   // USUARIOS -> gestión protegida por el backend para resguardar credenciales y rol único.
   usuarios: {
     titulo: "Usuarios",
-    descripcion: "Cuentas del personal y su único rol de acceso al sistema.",
+    descripcion: "Cuentas del personal con rol y cuentas de cliente sin perfil personal ni rol interno.",
     icono: "bi-person-gear",
     tabla: "usuario",
     pk: "id_usuario",
@@ -574,12 +581,18 @@ export const ENTIDADES = {
           tabla: "tipo_usuario",
           pk: "id_tipousuario",
           label: (r) => r.n_tipousuario,
-          excluirTexto: "CLIENTE",
         } },
-      { name: "id_empleado", label: "Empleado", type: "select", required: true,
+      { name: "id_empleado", label: "Empleado", type: "select",
+        visibleSi: (valores, refs) => !esTipoClienteSeleccionado(valores, refs),
+        requiredSi: (valores, refs) => !esTipoClienteSeleccionado(valores, refs),
         buscarReferencia: true,
         ref: { tabla: "empleado", pk: "id_empleado", label: (r) => r.nombre } },
-      { name: "id_rol", label: "Rol", type: "select", required: true,
+      { name: "email", label: "Correo electrónico", type: "email",
+        visibleSi: esTipoClienteSeleccionado, requiredSi: esTipoClienteSeleccionado,
+        soloFormulario: true, maxLength: 254 },
+      { name: "id_rol", label: "Rol", type: "select",
+        visibleSi: (valores, refs) => !esTipoClienteSeleccionado(valores, refs),
+        requiredSi: (valores, refs) => !esTipoClienteSeleccionado(valores, refs),
         ref: {
           tabla: "rol",
           pk: "id_rol",

@@ -14,14 +14,35 @@ const ROLES_INTERNOS = new Set([
     "OPERACIONES Y LIMPIEZA"
 ]);
 
+const esColumnaClienteNoDisponible = (error) =>
+    ["42703", "PGRST204"].includes(error?.code) &&
+    String(error.message || "").includes("id_cliente");
+const esColumnaEmailNoDisponible = (error) =>
+    ["42703", "PGRST204"].includes(error?.code) &&
+    String(error.message || "").includes("email");
+
 const errorBaseDatos = (error) => {
+    if (esColumnaClienteNoDisponible(error)) {
+        const migracion = new Error(
+            "Para gestionar cuentas de cliente, aplica la migración 20261204_usuarios_clientes.sql en Supabase."
+        );
+        migracion.status = 503;
+        return migracion;
+    }
+    if (esColumnaEmailNoDisponible(error)) {
+        const migracion = new Error(
+            "Para gestionar cuentas de cliente, aplica la migración 20261206_cuentas_cliente_email.sql en Supabase."
+        );
+        migracion.status = 503;
+        return migracion;
+    }
     if (error.code === "23505") {
-        const duplicado = new Error("Ya existe un usuario con ese nombre de acceso.");
+        const duplicado = new Error("Ya existe una cuenta con ese nombre de acceso o correo electrónico.");
         duplicado.status = 409;
         return duplicado;
     }
     if (error.code === "23503") {
-        const referencia = new Error("El empleado, tipo de usuario o rol seleccionado ya no existe.");
+        const referencia = new Error("El empleado, cliente, tipo de usuario o rol seleccionado ya no existe.");
         referencia.status = 400;
         return referencia;
     }
@@ -52,9 +73,13 @@ const normalizarId = (valor, campo) => {
     return id;
 };
 
+const normalizarIdOpcional = (valor, campo) =>
+    valor == null || valor === "" ? null : normalizarId(valor, campo);
+
 const validarDatos = (datos, esNuevo) => {
     const logeo = String(datos.logeo || "").trim();
     const clave = String(datos.clave || "");
+    const email = String(datos.email || "").trim().toLowerCase();
 
     if (logeo.length < 3 || logeo.length > 50 || /[\u0000-\u001f]/.test(logeo)) {
         const error = new Error("El usuario debe tener entre 3 y 50 caracteres.");
@@ -71,14 +96,67 @@ const validarDatos = (datos, esNuevo) => {
         error.status = 400;
         throw error;
     }
+    if (email && (
+        email.length > 254
+        || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    )) {
+        const error = new Error("Ingresa un correo electrónico válido.");
+        error.status = 400;
+        throw error;
+    }
 
     return {
         logeo,
         clave,
+        email: email || null,
         id_tipousuario: normalizarId(datos.id_tipousuario, "tipo de usuario"),
-        id_empleado: normalizarId(datos.id_empleado, "empleado"),
-        id_rol: normalizarId(datos.id_rol, "rol")
+        id_empleado: normalizarIdOpcional(datos.id_empleado, "empleado"),
+        id_cliente: normalizarIdOpcional(datos.id_cliente, "cliente"),
+        id_rol: normalizarIdOpcional(datos.id_rol, "rol")
     };
+};
+
+const esTipoCliente = (tipo) =>
+    normalizarRol(tipo?.n_tipousuario).includes("CLIENTE");
+
+const obtenerTipoActivo = async (supabase, idTipoUsuario) => {
+    const { data, error } = await supabase
+        .from("tipo_usuario")
+        .select("id_tipousuario,n_tipousuario")
+        .eq("id_tipousuario", idTipoUsuario)
+        .eq("estado", "1")
+        .maybeSingle();
+    asegurarResultado(error);
+    if (!data) {
+        const invalido = new Error("El tipo de usuario seleccionado no está activo.");
+        invalido.status = 400;
+        throw invalido;
+    }
+    return data;
+};
+
+const completarDatosPorTipo = async (supabase, datos) => {
+    const tipo = await obtenerTipoActivo(supabase, datos.id_tipousuario);
+    if (esTipoCliente(tipo)) {
+        if (!datos.email) {
+            const error = new Error("El correo electrónico es obligatorio para una cuenta CLIENTE.");
+            error.status = 400;
+            throw error;
+        }
+        if (datos.id_empleado || datos.id_rol || datos.id_cliente) {
+            const error = new Error("Las cuentas de cliente no pueden tener empleado ni rol.");
+            error.status = 400;
+            throw error;
+        }
+        return { ...datos, tipoCliente: true };
+    }
+
+    if (!datos.id_empleado || !datos.id_rol || datos.id_cliente) {
+        const error = new Error("Las cuentas del personal requieren empleado y rol, no cliente.");
+        error.status = 400;
+        throw error;
+    }
+    return { ...datos, tipoCliente: false };
 };
 
 const obtenerRolActivo = async (supabase, idRol) => {
@@ -137,24 +215,19 @@ const contarAdministradoresActivos = async (supabase, excluirId) => {
 };
 
 const validarReferencias = async (supabase, datos) => {
-    const [tipo, empleado] = await Promise.all([
-        supabase.from("tipo_usuario")
-            .select("id_tipousuario")
-            .eq("id_tipousuario", datos.id_tipousuario)
-            .eq("estado", "1")
-            .maybeSingle(),
-        supabase.from("empleado")
-            .select("id_empleado")
-            .eq("id_empleado", datos.id_empleado)
-            .eq("estado", "1")
-            .maybeSingle()
-    ]);
-    asegurarResultado(tipo.error);
-    asegurarResultado(empleado.error);
-    if (!tipo.data || !empleado.data) {
-        const error = new Error("Selecciona un tipo de usuario y un empleado activos.");
-        error.status = 400;
-        throw error;
+    if (datos.tipoCliente) return;
+
+    let consulta = supabase
+        .from("empleado")
+        .select("id_empleado")
+        .eq("id_empleado", datos.id_empleado)
+        .eq("estado", "1");
+    const { data, error } = await consulta.maybeSingle();
+    asegurarResultado(error);
+    if (!data) {
+        const errorReferencia = new Error("El empleado seleccionado no está activo.");
+        errorReferencia.status = 400;
+        throw errorReferencia;
     }
 };
 
@@ -179,9 +252,9 @@ const obtenerOpciones = async () => {
     asegurarResultado(roles.error);
 
     const personasPorId = new Map();
-    const idsPersonas = [...new Set((empleados.data || [])
-        .map((empleado) => empleado.id_persona)
-        .filter((id) => id != null))];
+    const idsPersonas = [...new Set([
+        ...(empleados.data || []).map((empleado) => empleado.id_persona),
+    ].filter((id) => id != null))];
     if (idsPersonas.length) {
         const { data: personas, error } = await supabase
             .from("persona")
@@ -191,24 +264,21 @@ const obtenerOpciones = async () => {
         (personas || []).forEach((persona) => personasPorId.set(persona.id_persona, persona));
     }
 
-    const tiposInternos = (tipos.data || []).filter(
-        (tipo) => !String(tipo.n_tipousuario || "").toUpperCase().includes("CLIENTE")
-    );
     const rolesInternos = (roles.data || []).filter(
         (rol) => ROLES_INTERNOS.has(normalizarRol(rol.n_rol))
     );
 
+    const nombrePersona = (persona) => persona
+        ? [persona.nombre, persona.ap_paterno, persona.ap_materno].filter(Boolean).join(" ")
+        : "";
+
     return {
-        tipos: tiposInternos,
-        empleados: (empleados.data || []).map((empleado) => {
-            const persona = personasPorId.get(empleado.id_persona);
-            const nombre = persona
-                ? [persona.nombre, persona.ap_paterno, persona.ap_materno]
-                    .filter(Boolean)
-                    .join(" ")
-                : `Empleado #${empleado.id_empleado}`;
-            return { id_empleado: empleado.id_empleado, nombre };
-        }),
+        tipos: tipos.data || [],
+        empleados: (empleados.data || []).map((empleado) => ({
+            id_empleado: empleado.id_empleado,
+            nombre: nombrePersona(personasPorId.get(empleado.id_persona))
+                || `Empleado #${empleado.id_empleado}`
+        })),
         roles: rolesInternos
     };
 };
@@ -246,15 +316,37 @@ const listarUsuarios = async ({ pagina = 1, pageSize = 25, busqueda = "" } = {})
     const desde = (numeroPagina - 1) * tamanoPagina;
     const termino = String(busqueda || "").trim().replace(/[%_,()]/g, " ").trim();
 
-    let consulta = supabase
-        .from("usuario")
-        .select("id_usuario,id_tipousuario,id_empleado,logeo,estado", { count: "exact" })
-        .eq("estado", "1");
-    if (termino) consulta = consulta.ilike("logeo", `%${termino}%`);
+    const consultarPagina = async (incluirCliente, incluirEmail) => {
+        const columnas = [
+            "id_usuario",
+            "id_tipousuario",
+            "id_empleado",
+            ...(incluirCliente ? ["id_cliente"] : []),
+            ...(incluirEmail ? ["email"] : []),
+            "logeo",
+            "estado"
+        ].join(",");
+        let consulta = supabase
+            .from("usuario")
+            .select(columnas, { count: "exact" })
+            .eq("estado", "1");
+        if (termino) consulta = consulta.ilike("logeo", `%${termino}%`);
+        return consulta
+            .order("id_usuario", { ascending: true })
+            .range(desde, desde + tamanoPagina - 1);
+    };
 
-    const { data, error, count } = await consulta
-        .order("id_usuario", { ascending: true })
-        .range(desde, desde + tamanoPagina - 1);
+    let resultadoPagina = await consultarPagina(true, true);
+    const combinaciones = [[true, false], [false, true], [false, false]];
+    for (const [incluirCliente, incluirEmail] of combinaciones) {
+        if (!resultadoPagina.error) break;
+        if (
+            !esColumnaClienteNoDisponible(resultadoPagina.error)
+            && !esColumnaEmailNoDisponible(resultadoPagina.error)
+        ) break;
+        resultadoPagina = await consultarPagina(incluirCliente, incluirEmail);
+    }
+    const { data, error, count } = resultadoPagina;
     asegurarResultado(error);
 
     const usuarios = data || [];
@@ -304,10 +396,11 @@ const listarUsuarios = async ({ pagina = 1, pageSize = 25, busqueda = "" } = {})
 
 const crearUsuario = async (entrada) => {
     const supabase = obtenerSupabaseAdmin();
-    const datos = validarDatos(entrada, true);
+    const datosBase = validarDatos(entrada, true);
+    const datos = await completarDatosPorTipo(supabase, datosBase);
     await validarReferencias(supabase, datos);
-    const rol = await obtenerRolActivo(supabase, datos.id_rol);
-    if (String(rol.n_rol).trim().toUpperCase() === "ADMINISTRADOR") {
+    const rol = datos.tipoCliente ? null : await obtenerRolActivo(supabase, datos.id_rol);
+    if (rol && String(rol.n_rol).trim().toUpperCase() === "ADMINISTRADOR") {
         const cantidad = await contarAdministradoresActivos(supabase);
         if (cantidad >= MAX_ADMINISTRADORES) {
             const error = new Error("Ya se alcanzó el máximo de 3 administradores activos.");
@@ -317,9 +410,7 @@ const crearUsuario = async (entrada) => {
     }
 
     const ahora = fechaAuditoria();
-    const { data: usuario, error } = await supabase
-        .from("usuario")
-        .insert([{
+    const filaUsuario = {
             id_tipousuario: datos.id_tipousuario,
             id_empleado: datos.id_empleado,
             logeo: datos.logeo,
@@ -328,7 +419,11 @@ const crearUsuario = async (entrada) => {
             pccre: AUDITORIA.pc,
             feccre: ahora,
             estado: "1"
-        }])
+    };
+    if (datos.tipoCliente) filaUsuario.email = datos.email;
+    const { data: usuario, error } = await supabase
+        .from("usuario")
+        .insert([filaUsuario])
         .select("id_usuario")
         .single();
     asegurarResultado(error);
@@ -341,7 +436,9 @@ const crearUsuario = async (entrada) => {
                 clave_hash: await hashearClave(datos.clave)
             }]);
         asegurarResultado(errorCredencial);
-        await crearAsignacion(supabase, usuario.id_usuario, datos.id_rol);
+        if (!datos.tipoCliente) {
+            await crearAsignacion(supabase, usuario.id_usuario, datos.id_rol);
+        }
     } catch (errorAsignacion) {
         const { error: errorBaja } = await supabase
             .from("usuario")
@@ -354,7 +451,7 @@ const crearUsuario = async (entrada) => {
             .eq("id_usuario", usuario.id_usuario);
         if (errorBaja) {
             throw new Error(
-                `No se asignó el rol y tampoco se pudo dar de baja el usuario creado: ${errorBaja.message}`
+                `No se completó el alta y tampoco se pudo dar de baja el usuario creado: ${errorBaja.message}`
             );
         }
         throw errorAsignacion;
@@ -377,12 +474,31 @@ const actualizarUsuario = async (idEntrada, entrada) => {
         throw noEncontrado;
     }
 
-    const datos = validarDatos(entrada, false);
+    const datosBase = validarDatos(entrada, false);
+    const datos = await completarDatosPorTipo(supabase, datosBase);
     await validarReferencias(supabase, datos);
-    const rol = await obtenerRolActivo(supabase, datos.id_rol);
+    const rol = datos.tipoCliente ? null : await obtenerRolActivo(supabase, datos.id_rol);
     const asignaciones = await obtenerAsignacionesActivas(supabase, idUsuario);
 
-    if (String(rol.n_rol).trim().toUpperCase() === "ADMINISTRADOR") {
+    const rolAdministrador = await supabase
+        .from("rol")
+        .select("id_rol")
+        .eq("estado", "1")
+        .ilike("n_rol", "ADMINISTRADOR")
+        .maybeSingle();
+    asegurarResultado(rolAdministrador.error);
+    if (datos.tipoCliente && rolAdministrador.data && asignaciones.some(
+        (asignacion) => String(asignacion.id_rol) === String(rolAdministrador.data.id_rol)
+    )) {
+        const cantidadAdministradoresRestantes = await contarAdministradoresActivos(supabase, idUsuario);
+        if (cantidadAdministradoresRestantes === 0) {
+            const error = new Error("No se puede convertir al único administrador activo en una cuenta de cliente.");
+            error.status = 409;
+            throw error;
+        }
+    }
+
+    if (rol && String(rol.n_rol).trim().toUpperCase() === "ADMINISTRADOR") {
         const cantidad = await contarAdministradoresActivos(supabase, idUsuario);
         if (cantidad >= MAX_ADMINISTRADORES) {
             const error = new Error("Ya se alcanzó el máximo de 3 administradores activos.");
@@ -395,16 +511,32 @@ const actualizarUsuario = async (idEntrada, entrada) => {
         id_tipousuario: datos.id_tipousuario,
         id_empleado: datos.id_empleado,
         logeo: datos.logeo,
+        id_cliente: null,
+        email: datos.tipoCliente ? datos.email : null,
         usumod: AUDITORIA.usuario,
         pcmod: AUDITORIA.pc,
         fecmod: fechaAuditoria()
     };
-    const { error } = await supabase
-        .from("usuario")
-        .update(actualizacion)
-        .eq("id_usuario", idUsuario)
-        .eq("estado", "1");
-    asegurarResultado(error);
+    let resultadoActualizacion;
+    let datosActualizacion = { ...actualizacion };
+    for (let intento = 0; intento < 3; intento += 1) {
+        resultadoActualizacion = await supabase
+            .from("usuario")
+            .update(datosActualizacion)
+            .eq("id_usuario", idUsuario)
+            .eq("estado", "1");
+        if (!resultadoActualizacion.error || datos.tipoCliente) break;
+        if (esColumnaClienteNoDisponible(resultadoActualizacion.error)) {
+            delete datosActualizacion.id_cliente;
+            continue;
+        }
+        if (esColumnaEmailNoDisponible(resultadoActualizacion.error)) {
+            delete datosActualizacion.email;
+            continue;
+        }
+        break;
+    }
+    asegurarResultado(resultadoActualizacion.error);
 
     if (datos.clave) {
         const { error: errorCredencial } = await supabase
@@ -422,7 +554,21 @@ const actualizarUsuario = async (idEntrada, entrada) => {
         asegurarResultado(errorClaveAnterior);
     }
 
-    if (asignaciones.length) {
+    if (datos.tipoCliente) {
+        for (const asignacion of asignaciones) {
+            const { error: errorDesactivacion } = await supabase
+                .from("usuario_rol")
+                .update({
+                    vigente: "0",
+                    estado: "0",
+                    usumod: AUDITORIA.usuario,
+                    pcmod: AUDITORIA.pc,
+                    fecmod: fechaAuditoria()
+                })
+                .eq("id_usuariorol", asignacion.id_usuariorol);
+            asegurarResultado(errorDesactivacion);
+        }
+    } else if (asignaciones.length) {
         const asignacionElegida = asignaciones.find(
             (asignacion) => String(asignacion.id_rol) === String(datos.id_rol)
         ) || asignaciones[0];

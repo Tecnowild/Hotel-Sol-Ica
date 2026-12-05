@@ -178,7 +178,7 @@ const CentroAyuda = () => {
 
     return (
         <div className="mx-auto max-w-6xl">
-            <header className="mb-8">
+            <header className="module-workbench-header mb-8">
                 <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-blue-800">
                     <i className="bi bi-life-preserver" aria-hidden="true"></i>
                     Guías y soporte

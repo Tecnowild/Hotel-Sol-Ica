@@ -62,3 +62,35 @@ export const iniciarSesion = async (
         success: response.ok
     };
 };
+
+const solicitarRegistro = async (ruta, opciones) => {
+    let response;
+    try {
+        response = await fetch(`${API_URL}/auth/registro${ruta}`, opciones);
+    } catch (error) {
+        console.error("Error de conexión durante el registro:", error);
+        throw new Error("No se pudo conectar con el servidor. Inténtalo nuevamente.");
+    }
+
+    let data;
+    try {
+        data = await response.json();
+    } catch (error) {
+        console.error("Respuesta inválida durante el registro:", error);
+        throw new Error("El servidor devolvió una respuesta inválida.");
+    }
+
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+        throw new Error("El servidor devolvió una respuesta inválida.");
+    }
+    if (!response.ok || !data.success) {
+        throw new Error(data.message || "No se pudo completar el registro.");
+    }
+    return data;
+};
+
+export const registrarCuentaCliente = async (datos) => solicitarRegistro("", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(datos)
+});

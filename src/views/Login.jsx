@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import HotelLogo from "../components/HotelLogo";
 import InputField from "../components/InputField";
@@ -16,7 +16,13 @@ const Login = () => {
     const navigate = useNavigate();
 
     useEffect(() => {
-        if (obtenerSesion()) {
+        const sesion = obtenerSesion();
+        const esCliente = typeof sesion?.usuario?.es_cliente === "boolean"
+            ? sesion.usuario.es_cliente
+            : Boolean(sesion?.usuario?.id_cliente);
+        if (esCliente && !sesion.roles?.length) {
+            navigate("/mi-cuenta", { replace: true });
+        } else if (sesion?.roles?.length && !esCliente) {
             navigate("/dashboard", { replace: true });
         }
     }, [navigate]);
@@ -113,6 +119,36 @@ const Login = () => {
             return;
         }
 
+        const esCliente = typeof resultado.usuario?.es_cliente === "boolean"
+            ? resultado.usuario.es_cliente
+            : Boolean(resultado.usuario?.id_cliente);
+        const cuentaCliente = esCliente && !resultado.roles?.length;
+        if (!resultado.roles?.length && !cuentaCliente) {
+            setErrors({
+                general:
+                    "La cuenta no tiene un rol interno ni está vinculada a un cliente."
+            });
+            return;
+        }
+        if (resultado.roles?.length && esCliente) {
+            setErrors({
+                general: "La cuenta está vinculada como cliente y no puede tener roles del personal."
+            });
+            return;
+        }
+
+        if (cuentaCliente) {
+            try {
+                guardarSesion(resultado, recordarme);
+            } catch (error) {
+                setErrors({
+                    general: error.message || "No se pudo guardar la sesión."
+                });
+                return;
+            }
+            navigate("/mi-cuenta", { replace: true });
+            return;
+        }
 
         try {
             guardarSesion(resultado, recordarme);
@@ -132,7 +168,7 @@ const Login = () => {
 
     return (
 
-        <main className="min-h-screen bg-slate-100">
+        <main className="account-page min-h-screen">
 
             <div className="grid min-h-screen lg:grid-cols-2">
 
@@ -146,7 +182,7 @@ const Login = () => {
                         relative
                         hidden
                         overflow-hidden
-                        bg-hotel-navy
+                        login-visual
                         lg:flex
                     "
                 >
@@ -769,6 +805,13 @@ const Login = () => {
                             </button>
 
                         </form>
+
+                        <p className="mt-5 text-center text-sm text-slate-600">
+                            ¿Eres cliente?{" "}
+                            <Link to="/registro" className="font-semibold text-blue-800 hover:underline">
+                                Crea tu cuenta
+                            </Link>
+                        </p>
 
                         <div className="mt-4">
                             <a

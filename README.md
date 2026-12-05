@@ -69,7 +69,8 @@ and allows cross-origin browser requests only from `CORS_ORIGINS` (a
 comma-separated list). Development defaults to `http://localhost:3000`;
 production has no cross-origin origins enabled by default, which still permits
 same-origin deployment. Failed login attempts are limited to five per IP per
-15 minutes, and document lookups to 20 per IP per minute. If the backend is
+15 minutes, customer registrations to five per IP per hour, and document
+lookups to 20 per IP per minute. If the backend is
 behind a reverse proxy, set `TRUST_PROXY_HOPS` to the exact number of trusted
 proxy hops so IP-based limits use the client address; do not trust arbitrary
 forwarded headers. The default rate-limit store is per process; deployments
@@ -84,15 +85,18 @@ Protected backend requests, including session restoration, also verify that
 the account is still active in Supabase; deactivating an account prevents
 further use of its existing session token.
 
-The login reads each user's active role from `usuario_rol` and applies the
-hotel's role-to-module policy in the backend. Each account must have one active
-role. `ADMINISTRADOR` receives every active module; `GERENTE` receives
+The login reads each staff user's active role from `usuario_rol` and applies
+the hotel's role-to-module policy in the backend. Each staff account must have
+one active role. Customer accounts use the active `CLIENTE` user type, have no
+employee or staff role, and do not require a linked `cliente` or `persona`
+profile. They cannot access the internal dashboard. `ADMINISTRADOR`
+receives every active module; `GERENTE` receives
 `CLIENTES`, `RECEPCION`, `HABITACIONES`, `CAJA`, `VENTAS`, and `REPORTES`;
 `SUPERVISOR` receives `CLIENTES`, `RECEPCION`, `HABITACIONES`, `CAJA`, and
 `VENTAS`; `RECEPCIONISTA` receives `CLIENTES`, `RECEPCION`, and `HABITACIONES`;
 `CAJERO` receives `CLIENTES`, `RECEPCION`, `CAJA`, and `VENTAS`; and
 `OPERACIONES/LIMPIEZA` receives `HABITACIONES`. Unknown roles receive no
-modules. The `CLIENTE` role is reserved for the future public customer portal.
+modules. Customer accounts do not use a `CLIENTE` role.
 
 Supabase data queries continue using the project's existing publishable-key
 connection so the current hotel workflows keep working. Navigation and session
@@ -117,6 +121,24 @@ plaintext passwords are upgraded to salted scrypt hashes after a successful
 login once the database migration and server key are configured. New staff
 passwords are stored as hashes.
 
+The public portal is available at `/`; it lists room categories, configured
+nightly rates and only the products/services an administrator has explicitly
+published. It checks indicative availability and accepts contact messages. A
+customer account is required to send a reservation request and review its
+status at `/mi-cuenta`. Requests remain pending until hotel staff reviews them;
+they do not block inventory or create a confirmed `recepcion` record. Staff can
+review requests in Dashboard → Recepción y reservas → Solicitudes web, contact
+the guest, and create a real reservation through the existing reception
+workflow after verifying availability. Administrators control the public
+catalog from Dashboard → Administración del sistema → Contenido público. The
+contact form stores messages in the same staff inbox because no public hotel
+email or phone is configured.
+
+Customer registration asks only for a username, email, and password and does
+not verify email ownership. The reservation request separately asks for the
+guest's name, contact email, and optional phone number; these details are stored
+with that request and do not create or require a `cliente` profile.
+
 Before deploying the staff Users CRUD, review and manually run
 [`backend/migrations/20261112_usuarios_roles_seguridad.sql`](./backend/migrations/20261112_usuarios_roles_seguridad.sql)
 in the Supabase SQL Editor. It creates private password storage, enforces one
@@ -125,6 +147,36 @@ removing the last administrator. The script aborts if it finds duplicate
 active role assignments. Configure `SUPABASE_SERVICE_ROLE_KEY` in the backend
 environment only, then restart the backend. The application does not run this
 migration automatically.
+
+Before deploying customer registration and the customer type in the Users CRUD,
+review and manually run
+[`backend/migrations/20261204_usuarios_clientes.sql`](./backend/migrations/20261204_usuarios_clientes.sql)
+after the roles/security migration. It adds the nullable customer relationship
+to `usuario` and permits customer accounts without an employee. The application
+does not run this migration automatically. Existing staff login and user
+management continue to work if it has not been applied; customer account
+creation requires it.
+
+Before deploying the public reservation and contact forms, review and manually
+run [`backend/migrations/20261205_solicitudes_portal_publico.sql`](./backend/migrations/20261205_solicitudes_portal_publico.sql)
+after `20261204_usuarios_clientes.sql`. It creates the private request inbox
+used by the public portal, adds opt-in publication flags (defaulting to hidden)
+and a public room description to room categories, adds an opt-in publication
+flag to products, and requires the backend-only
+`SUPABASE_SERVICE_ROLE_KEY`. The migration enables row-level security and
+grants table access only to the backend service role; the browser never writes
+directly to this table.
+
+After the customer and public-request migrations, review and manually run
+[`backend/migrations/20261206_cuentas_cliente_email.sql`](./backend/migrations/20261206_cuentas_cliente_email.sql).
+It adds an optional account email with a case-insensitive unique index. Apply
+this migration after `20261204_usuarios_clientes.sql` and before enabling
+customer registration or editing CLIENTE accounts. In both public registration
+and the administrative Users form, a CLIENTE account needs only a username,
+email, and password. Switching a staff account to CLIENTE removes its employee
+and staff-role assignment; switching a CLIENTE account to staff requires an
+employee and role. Guest name and contact details are collected when making a
+reservation request.
 
 Before using cash opening, closing, and payments, review and manually run
 [`backend/migrations/20261114_caja_transacciones.sql`](./backend/migrations/20261114_caja_transacciones.sql)

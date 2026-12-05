@@ -54,7 +54,7 @@ const GraficoIngresos = ({ grafico }) => {
                     <polyline
                         points={puntos.join(" ")}
                         fill="none"
-                        stroke="#2563eb"
+                        stroke="var(--workspace-accent)"
                         strokeWidth="2"
                         strokeLinejoin="round"
                         strokeLinecap="round"
@@ -65,7 +65,7 @@ const GraficoIngresos = ({ grafico }) => {
                             cx={8 + (indice * 84) / Math.max(1, valores.length - 1)}
                             cy={82 - (valor / maximo) * 68}
                             r="1.8"
-                            fill="#2563eb"
+                            fill="var(--workspace-accent)"
                         >
                             <title>{`${grafico.etiquetas[indice]}: ${soles(valor)}`}</title>
                         </circle>

@@ -306,7 +306,7 @@ test('Ayuda está disponible desde el pie del menú para cualquier rol con sesi�
   expect(screen.getByRole('button', { name: /Contacto y soporte/ })).toBeInTheDocument();
 });
 
-test('redirige al login si no existe una sesión con token y vencimiento válidos', async () => {
+test('el portal es público y una sesión inválida no abre el dashboard interno', async () => {
   sessionStorage.setItem('usuario', JSON.stringify({
     logeo: 'admin',
     id_usuario: 1,
@@ -314,5 +314,26 @@ test('redirige al login si no existe una sesión con token y vencimiento válido
   window.history.pushState({}, '', '/dashboard');
   render(<App />);
 
-  expect(await screen.findByText('Bienvenido')).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: /tu próxima estadía en ica comienza aquí/i })).toBeInTheDocument();
+});
+
+test('una cuenta CLIENTE sin perfil asociado puede acceder a Mi cuenta', async () => {
+  guardarSesion({
+    usuario: {
+      logeo: 'cliente-ica',
+      id_usuario: 14,
+      id_cliente: null,
+      es_cliente: true,
+      email: 'luis@example.com',
+    },
+    roles: [],
+    modulos: [],
+    token: 'token-cliente',
+    expiraEn: Date.now() + 60 * 60 * 1000,
+  });
+  window.history.pushState({}, '', '/mi-cuenta');
+  render(<App />);
+
+  expect(await screen.findByRole('heading', { name: 'Mi cuenta' })).toBeInTheDocument();
+  expect(await screen.findByText(/Aún no has enviado solicitudes/)).toBeInTheDocument();
 });

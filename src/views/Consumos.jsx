@@ -171,7 +171,7 @@ const Consumos = () => {
 
     return (
         <div>
-            <header className="mb-6 flex items-center gap-4">
+            <header className="module-workbench-header mb-6 flex items-center gap-4">
                 <div className="module-icon"><i className="bi bi-bag-plus"></i></div>
                 <div>
                     <h2 className="text-xl font-bold text-slate-900">Registro de consumo</h2>

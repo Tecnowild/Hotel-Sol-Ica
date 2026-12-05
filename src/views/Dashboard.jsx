@@ -16,6 +16,8 @@ const Pagos = lazy(() => import("./Pagos"));
 const Facturacion = lazy(() => import("./Facturacion"));
 const Reportes = lazy(() => import("./Reportes"));
 const Consumos = lazy(() => import("./Consumos"));
+const SolicitudesWeb = lazy(() => import("./SolicitudesWeb"));
+const ConfiguracionPortal = lazy(() => import("./ConfiguracionPortal"));
 const HistorialTrazabilidad = lazy(() => import("./HistorialTrazabilidad"));
 const CentroAyuda = lazy(() => import("./CentroAyuda"));
 const Respaldos = lazy(() => import("./Respaldos"));
@@ -24,6 +26,8 @@ const MODULO_POR_VISTA = {
     checkinout: "RECEPCION",
     reservas: "RECEPCION",
     reservas_lista: "RECEPCION",
+    solicitudes_web: "RECEPCION",
+    configuracion_portal: "USUARIOS",
     consumos: "RECEPCION",
     huespedes: "CLIENTES",
     habitaciones: "HABITACIONES",
@@ -52,6 +56,43 @@ const MODULO_POR_VISTA = {
     usuario_rol: "USUARIOS",
     usuarios: "USUARIOS",
     respaldos: "USUARIOS"
+};
+
+const TEMA_POR_VISTA = {
+    checkinout: "operations",
+    reservas: "operations",
+    reservas_lista: "operations",
+    solicitudes_web: "operations",
+    consumos: "comfort",
+    huespedes: "comfort",
+    habitaciones: "comfort",
+    servicios: "comfort",
+    pagos: "finance",
+    apertura_caja: "finance",
+    movimiento_caja: "finance",
+    caja: "finance",
+    concepto_caja: "finance",
+    tipo_movimiento_caja: "finance",
+    facturacion: "sales",
+    venta: "sales",
+    detalle_venta: "sales",
+    factura: "sales",
+    boleta: "sales",
+    reportes: "reports",
+    auditoria: "reports",
+    empleados: "people",
+    empresa: "people",
+    departamento: "people",
+    provincia: "people",
+    tipo_usuario: "admin",
+    modulo: "admin",
+    rol: "admin",
+    rol_permiso: "admin",
+    usuario_rol: "admin",
+    usuarios: "admin",
+    configuracion_portal: "admin",
+    respaldos: "admin",
+    ayuda: "support"
 };
 
 const MENU_CATEGORIAS = [
@@ -84,6 +125,7 @@ const MENU_CATEGORIAS = [
         opciones: [
             { clave: "checkinout", nombre: "Check-in / Check-out", icono: "bi-door-open" },
             { clave: "reservas", nombre: "Reservas", icono: "bi-calendar-check" },
+            { clave: "solicitudes_web", nombre: "Solicitudes web", icono: "bi-inbox" },
             { clave: "consumos", nombre: "Registro de consumo", icono: "bi-bag-plus" },
             { clave: "reservas_lista", nombre: "Historial de reservas", icono: "bi-list-ul" },
             { clave: "huespedes", nombre: "Huéspedes", icono: "bi-people" },
@@ -132,6 +174,7 @@ const MENU_CATEGORIAS = [
             { clave: "rol_permiso", nombre: "Permisos por rol", icono: "bi-key" },
             { clave: "usuario_rol", nombre: "Roles de usuarios", icono: "bi-person-check" },
             { clave: "usuarios", nombre: "Usuarios", icono: "bi-person-gear" },
+            { clave: "configuracion_portal", nombre: "Contenido público", icono: "bi-globe2" },
             { clave: "respaldos", nombre: "Copias de seguridad", icono: "bi-database-down" },
         ],
     },
@@ -158,7 +201,7 @@ const Dashboard = () => {
     );
     const puedeAcceder = (clave) => {
         const modulo = MODULO_POR_VISTA[clave];
-        if (clave === "usuarios" || clave === "respaldos") {
+        if (clave === "usuarios" || clave === "respaldos" || clave === "configuracion_portal") {
             return rolesUsuario.has("ADMINISTRADOR");
         }
         if (!modulo || !modulosPermitidos.has(modulo)) {
@@ -192,7 +235,7 @@ const Dashboard = () => {
 
     const claseItem = (clave) =>
         vista === clave
-            ? "sidebar-item bg-blue-800 text-white"
+            ? "sidebar-item sidebar-item-active"
             : "sidebar-item";
 
 
@@ -291,7 +334,7 @@ const Dashboard = () => {
 
     return (
 
-        <div className="min-h-screen bg-slate-100">
+        <div className="dashboard-app min-h-screen">
 
 
             {/* =========================================
@@ -316,7 +359,7 @@ const Dashboard = () => {
                     h-screen
                     w-72
                     flex-col
-                    bg-slate-950
+                    dashboard-sidebar
                     text-white
                     transition-transform
                     duration-300
@@ -475,7 +518,7 @@ const Dashboard = () => {
 
                 {/* NAVBAR */}
 
-                <header className="sticky top-0 z-20 flex h-20 items-center justify-between border-b border-gray-200 bg-white/95 px-5 shadow-sm backdrop-blur sm:px-8">
+                <header className="dashboard-topbar sticky top-0 z-20 flex h-20 items-center justify-between border-b border-gray-200 px-5 backdrop-blur sm:px-8">
 
                     <div className="flex items-center gap-4">
 
@@ -608,7 +651,10 @@ const Dashboard = () => {
 
                 {/* CONTENIDO */}
 
-                <main className="p-5 sm:p-8">
+                <main
+                    className="dashboard-workspace p-5 sm:p-8"
+                    data-theme={TEMA_POR_VISTA[vista] || "operations"}
+                >
 
                     <Suspense
                         fallback={
@@ -622,6 +668,12 @@ const Dashboard = () => {
                     {vista === "checkinout" && puedeAcceder(vista) && <CheckInOut />}
 
                     {vista === "reservas" && puedeAcceder(vista) && <Reservas onVerReservas={() => abrirVista("reservas_lista")} />}
+
+                    {vista === "solicitudes_web" && puedeAcceder(vista) && (
+                        <SolicitudesWeb onIrAReservas={() => abrirVista("reservas")} />
+                    )}
+
+                    {vista === "configuracion_portal" && puedeAcceder(vista) && <ConfiguracionPortal />}
 
                     {vista === "consumos" && puedeAcceder(vista) && <Consumos />}
 
@@ -657,18 +709,7 @@ const Dashboard = () => {
                     {/* HERO */}
 
                     <section
-                        className="
-                            relative
-                            overflow-hidden
-                            rounded-3xl
-                            bg-gradient-to-br
-                            from-slate-950
-                            via-blue-950
-                            to-blue-900
-                            p-7
-                            shadow-xl
-                            sm:p-10
-                        "
+                        className="dashboard-hero p-7 sm:p-10"
                     >
 
                         {/* Decoraciones */}
@@ -676,6 +717,11 @@ const Dashboard = () => {
                         <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-blue-500/20 blur-3xl"></div>
 
                         <div className="absolute -bottom-24 right-40 h-64 w-64 rounded-full bg-hotel-gold/10 blur-3xl"></div>
+                        <div className="dashboard-hero-art" aria-hidden="true">
+                            <span className="dashboard-hero-sun"></span>
+                            <span className="dashboard-hero-dune dashboard-hero-dune-back"></span>
+                            <span className="dashboard-hero-dune dashboard-hero-dune-front"></span>
+                        </div>
 
 
                         <div className="relative z-10 max-w-3xl">
@@ -802,6 +848,7 @@ const Dashboard = () => {
                                     key={modulo.nombre}
                                     onClick={() => modulo.clave && abrirVista(modulo.clave)}
                                     className="module-card text-left"
+                                    data-color={modulo.color}
                                 >
 
                                     <div className="flex items-start justify-between">

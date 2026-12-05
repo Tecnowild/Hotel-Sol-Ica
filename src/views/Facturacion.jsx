@@ -139,7 +139,7 @@ const Facturacion = () => {
 
     return (
         <div>
-            <div className="mb-6 flex items-center gap-4">
+            <div className="module-workbench-header mb-6 flex items-center gap-4">
                 <div className="module-icon">
                     <i className="bi bi-receipt"></i>
                 </div>
