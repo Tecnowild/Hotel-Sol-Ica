@@ -142,6 +142,7 @@ const MANUALES = {
                     "La consulta requiere una sesión autenticada y un FACTILIZA_TOKEN válido configurado en el backend. El servicio usa las rutas GET /dni/info/{dni} y GET /ruc/info/{ruc} de Factiliza desde el servidor.",
                     "El backend expone POST /api/consultas/dni y POST /api/consultas/ruc; ambas rutas requieren autenticación y limitan las consultas a 20 por minuto.",
                     "La consulta solo completa campos del formulario. No crea ni guarda automáticamente huéspedes, empleados o empresas; el usuario debe revisar y guardar los datos.",
+                    "Si Factiliza responde “Token con falta de pago”, la integración recibió un rechazo del proveedor por el estado de pago asociado a esa cuenta/token. El administrador de esa cuenta debe revisar su estado y contactar a Factiliza por un canal oficial; cambiar código o repetir la consulta no lo corrige.",
                     "En producción con frontend y backend separados, verifica REACT_APP_API_URL, CORS_ORIGINS y que el token esté configurado en el backend desplegado. No incluyas el token en el frontend ni compartas DNI/RUC en logs o capturas."
                 ]
             },

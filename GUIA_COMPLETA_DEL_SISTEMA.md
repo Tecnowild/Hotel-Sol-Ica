@@ -319,7 +319,10 @@ de documento a Factiliza (DNI para personas y RUC para empresas) solo completa
 los campos; no crea ni guarda el registro. Revisa el resultado y completa lo
 que falte antes de guardar. La consulta requiere conexión con el backend, una
 sesión activa y un `FACTILIZA_TOKEN` válido configurado únicamente en el
-backend.
+backend. Si Factiliza devuelve **“Token con falta de pago”**, revisa el estado
+de pago de la cuenta a la que pertenece el token y contacta al proveedor por
+un canal oficial. Es un rechazo del proveedor, no un fallo de autocompletado;
+cambiar el código o repetir la consulta no regulariza la cuenta.
 
 ## 5. Administración de datos y usuarios
 
@@ -529,6 +532,7 @@ pruebas antes de depender del archivo para recuperación.
 | El cierre muestra `value too long for type character varying(200)` | Aplica `20261205_caja_observacion_text.sql` después de la migración transaccional de caja. Esta amplía `apertura_caja.observacion` a `text` para almacenar el arqueo acumulado. |
 | Aparece un error de tabla o columna inexistente | Comprueba si falta una migración o si la base de datos no coincide con el código. Aplica cambios solo después de revisar el SQL y el esquema. |
 | La consulta de DNI/RUC no completa el formulario | Comprueba que el número tenga 8 dígitos (DNI) o 11 (RUC), que haya sesión activa, que la API del frontend apunte al backend y que el token Factiliza del backend sea válido. Si frontend y backend están separados, revisa `REACT_APP_API_URL` y `CORS_ORIGINS`; inspecciona el código HTTP y mensaje, sin compartir el documento ni el token. |
+| Factiliza muestra “Token con falta de pago” | La API recibió el token y rechazó la consulta por el estado de pago de la cuenta asociada. El titular debe revisar su cuenta y comunicarse con Factiliza usando un canal oficial verificado. Cambiar el código no resuelve este estado. Al cambiar el token local, reinicia el backend; en producción, actualiza la variable del backend y reinicia o redespliega ese servicio. |
 | La web instalada abre, pero no carga datos | La PWA solo conserva los recursos estáticos. Verifica conexión a internet, Supabase y disponibilidad del backend. |
 
 Las boletas/facturas generadas por el sistema no son documentos validados ante
