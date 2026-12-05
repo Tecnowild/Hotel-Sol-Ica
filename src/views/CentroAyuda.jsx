@@ -19,6 +19,8 @@ const MANUALES = {
                     "Pagos y caja: consulta pagos y operaciones relacionadas con caja.",
                     "Aperturas de caja: registra o consulta la apertura de una caja según el procedimiento del hotel.",
                     "Movimientos de caja: revisa ingresos y egresos registrados.",
+                    "Para cerrar un turno, inicia el arqueo y registra el monto contado/verificado de cada método de pago, incluso S/ 0.00. El efectivo contado debe coincidir con el efectivo declarado y el fondo para el siguiente turno no puede superarlo.",
+                    "Confirma el cierre y descarga el reporte PDF. Si se registran movimientos durante el arqueo, actualiza el resumen y vuelve a contar cada método.",
                     "Cajas, Conceptos de caja y Tipos de movimiento: mantienen los catálogos que se usan en las operaciones de caja."
                 ]
             },
@@ -37,7 +39,15 @@ const MANUALES = {
                     "Reservas: registra la estadía, habitación, fechas, cliente y datos de pago.",
                     "Historial de reservas: consulta las reservas registradas.",
                     "Registro de consumo: agrega consumos asociados a una estadía.",
-                    "Huéspedes: registra y mantiene los datos de las personas. Verifica los datos del documento antes de guardar."
+                    "Huéspedes: registra y mantiene los datos de las personas. Al crear un huésped, puedes consultar su DNI para completar datos; revisa el resultado, completa los campos pendientes y guarda el registro."
+                ]
+            },
+            {
+                titulo: "Portal público y cuentas de huéspedes",
+                contenido: [
+                    "Los visitantes pueden revisar las habitaciones publicadas, consultar disponibilidad orientativa y enviar solicitudes desde el portal público.",
+                    "Una solicitud web no confirma ni aparta una habitación. El personal debe revisarla y registrar la reserva confirmada desde recepción.",
+                    "Las cuentas CLIENTE usan el portal y Mi cuenta; no son cuentas del personal y no tienen acceso al Dashboard interno."
                 ]
             },
             {
@@ -52,7 +62,7 @@ const MANUALES = {
             {
                 titulo: "Personal, organización y administración",
                 contenido: [
-                    "Empleados y Empresas mantienen información de organización utilizada por el hotel.",
+                    "Empleados y Empresas mantienen información de organización utilizada por el hotel. En Empresas puedes consultar un RUC para completar la razón social y dirección antes de guardar.",
                     "Departamentos y Provincias son catálogos geográficos.",
                     "Tipos de usuario, Módulos, Roles y Permisos por rol son catálogos administrativos; no los cambies sin autorización.",
                     "Usuarios permite al Administrador crear, consultar, editar y dar de baja cuentas del personal. Cada cuenta debe tener un solo rol."
@@ -119,10 +129,20 @@ const MANUALES = {
             {
                 titulo: "Configuración del entorno",
                 contenido: [
-                    "Frontend: configura REACT_APP_SUPABASE_URL y REACT_APP_SUPABASE_PUBLISHABLE_KEY; REACT_APP_API_URL es opcional y cambia la URL de la API.",
+                    "Frontend: configura REACT_APP_SUPABASE_URL y REACT_APP_SUPABASE_PUBLISHABLE_KEY. REACT_APP_API_URL define la base de la API; en desarrollo se usa http://localhost:5000/api y, en producción, /api si no se configura otra URL.",
+                    "Si frontend y backend se publican en dominios distintos, configura REACT_APP_API_URL con la URL pública del backend terminada en /api y CORS_ORIGINS en el backend con el origen exacto del frontend. Vuelve a compilar y desplegar el frontend tras cambiar sus variables.",
                     "Backend: configura SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY y SESSION_SECRET en backend/.env.",
-                    "El CRUD protegido de Usuarios requiere SUPABASE_SERVICE_ROLE_KEY solo en el backend. FACTILIZA_TOKEN también se mantiene en backend/.env si se usa la consulta de documentos.",
+                    "El CRUD protegido de Usuarios requiere SUPABASE_SERVICE_ROLE_KEY solo en el backend. FACTILIZA_TOKEN también se mantiene solo en el backend; reinicia o redespliega ese servicio al cambiar el token.",
                     "No publiques archivos .env, claves privadas, tokens ni credenciales. Las variables REACT_APP_* se incorporan al código enviado al navegador."
+                ]
+            },
+            {
+                titulo: "Consultas DNI/RUC con Factiliza",
+                contenido: [
+                    "La consulta requiere una sesión autenticada y un FACTILIZA_TOKEN válido configurado en el backend. El servicio usa las rutas GET /dni/info/{dni} y GET /ruc/info/{ruc} de Factiliza desde el servidor.",
+                    "El backend expone POST /api/consultas/dni y POST /api/consultas/ruc; ambas rutas requieren autenticación y limitan las consultas a 20 por minuto.",
+                    "La consulta solo completa campos del formulario. No crea ni guarda automáticamente huéspedes, empleados o empresas; el usuario debe revisar y guardar los datos.",
+                    "En producción con frontend y backend separados, verifica REACT_APP_API_URL, CORS_ORIGINS y que el token esté configurado en el backend desplegado. No incluyas el token en el frontend ni compartas DNI/RUC en logs o capturas."
                 ]
             },
             {
@@ -132,7 +152,7 @@ const MANUALES = {
                     "La autorización del CRUD de usuarios se valida en backend/middleware/requireAdmin.js; los endpoints están en backend/routes/adminUsuariosRoutes.js.",
                     "La matriz de módulos por rol está en backend/models/permisosModel.js. El menú del frontend mejora la navegación, pero no sustituye la autorización del backend.",
                     "El servicio de CRUD genérico evita escribir cuentas de usuario directamente. No añadas columnas de contraseña a listados ni selecciones de uso general.",
-                    "Las migraciones SQL son manuales y requieren revisión contra el esquema real y un respaldo antes de aplicarse."
+                    "Las migraciones SQL son manuales y requieren revisión contra el esquema real y un respaldo antes de aplicarse. Para los flujos de caja aplica primero 20261114_caja_transacciones.sql y luego 20261205_caja_observacion_text.sql; esta última amplía apertura_caja.observacion a text para conservar el detalle del arqueo."
                 ]
             },
             {

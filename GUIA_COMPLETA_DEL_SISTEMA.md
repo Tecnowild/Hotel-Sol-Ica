@@ -209,8 +209,9 @@ comprobante interno.
 Para solicitar una factura desde ese flujo, el documento del huésped principal
 debe ser un RUC de 11 dígitos. Los huéspedes deben existir en el catálogo
 correspondiente. El módulo **Huéspedes** permite registrar sus datos; la
-consulta opcional de DNI solo completa campos y requiere que Factiliza esté
-configurado en el backend.
+consulta de DNI solo completa campos y requiere iniciar sesión y que Factiliza
+esté configurado en el backend. Revisa los datos devueltos y guarda el huésped
+manualmente; consultar no crea el registro.
 
 **Check-in / Check-out** permite confirmar el ingreso de una reserva existente
 o registrar un ingreso sin reserva. También muestra habitaciones pendientes
@@ -245,9 +246,14 @@ En **Pagos y caja**:
    referencia. El pago puede asociarse a una recepción con saldo o registrarse
    sin una recepción.
 3. Para cerrar, inicia el arqueo del turno. Compara lo esperado por el sistema
-   con lo contado/verificado para cada método de pago, indica el fondo que
-   queda para el siguiente turno y agrega observaciones.
-4. Confirma el cierre y descarga el reporte PDF si se necesita.
+   con lo contado/verificado para **cada** método de pago; ingresa también
+   `0.00` cuando no haya importe para un método.
+4. El efectivo contado se usa como monto declarado. Indica el fondo que queda
+   para el siguiente turno (no puede superar el efectivo contado) y agrega
+   observaciones si corresponde.
+5. Confirma el cierre y descarga el reporte PDF si se necesita. Si se
+   registraron movimientos mientras se hacía el arqueo, el sistema actualizará
+   los importes esperados y pedirá volver a contar los métodos.
 
 El sistema genera una constancia PDF de pago para uso interno; esta no
 reemplaza una boleta o factura. Hay como máximo un turno abierto por caja. Los
@@ -307,6 +313,13 @@ Los módulos disponibles para administración incluyen:
 - **Copias de seguridad:** descarga de datos en JSON.
 - **Centro de ayuda:** manual de usuario, manual del programador y orientación
   para solicitar soporte.
+
+En los formularios de **Huéspedes**, **Empleados** y **Empresas**, la consulta
+de documento a Factiliza (DNI para personas y RUC para empresas) solo completa
+los campos; no crea ni guarda el registro. Revisa el resultado y completa lo
+que falte antes de guardar. La consulta requiere conexión con el backend, una
+sesión activa y un `FACTILIZA_TOKEN` válido configurado únicamente en el
+backend.
 
 ## 5. Administración de datos y usuarios
 
@@ -473,7 +486,8 @@ Editor SQL de Supabase conforme al README del proyecto y al esquema real:
   atómicas.
 - `20261205_caja_observacion_text.sql`: amplía las observaciones de caja a
   texto para conservar el detalle acumulado del arqueo; se aplica después de
-  `20261114_caja_transacciones.sql`.
+  `20261114_caja_transacciones.sql`. Es necesaria para cierres que concatenan
+  las observaciones de apertura, las notas del cierre y el detalle del arqueo.
 
 Para habilitar cuentas públicas, aplica las migraciones de seguridad y
 clientes/portal en el orden indicado en [README.md](./README.md). La migración
@@ -511,8 +525,10 @@ pruebas antes de depender del archivo para recuperación.
 | El portal no muestra una habitación o servicio | Revisa que el catálogo esté activo, publicado y tenga tarifa/datos públicos adecuados. |
 | Una solicitud web no aparece como reserva | Es el comportamiento previsto. La solicitud debe revisarse y la reserva real debe registrarse desde recepción. |
 | No se puede registrar un pago o comprobante | Comprueba que exista un turno de caja abierto y que los conceptos, métodos y recepciones estén configurados. |
+| El cierre muestra que no encuentra `cerrar_turno_caja` en el schema cache | Comprueba que `20261114_caja_transacciones.sql` se aplicó en el proyecto Supabase al que se conecta la aplicación; si la función ya existe, recarga el esquema de PostgREST. |
+| El cierre muestra `value too long for type character varying(200)` | Aplica `20261205_caja_observacion_text.sql` después de la migración transaccional de caja. Esta amplía `apertura_caja.observacion` a `text` para almacenar el arqueo acumulado. |
 | Aparece un error de tabla o columna inexistente | Comprueba si falta una migración o si la base de datos no coincide con el código. Aplica cambios solo después de revisar el SQL y el esquema. |
-| No funciona la consulta de DNI/RUC | Revisa conectividad del backend y `FACTILIZA_TOKEN`; la consulta solo completa el formulario y los datos deben revisarse antes de guardar. |
+| La consulta de DNI/RUC no completa el formulario | Comprueba que el número tenga 8 dígitos (DNI) o 11 (RUC), que haya sesión activa, que la API del frontend apunte al backend y que el token Factiliza del backend sea válido. Si frontend y backend están separados, revisa `REACT_APP_API_URL` y `CORS_ORIGINS`; inspecciona el código HTTP y mensaje, sin compartir el documento ni el token. |
 | La web instalada abre, pero no carga datos | La PWA solo conserva los recursos estáticos. Verifica conexión a internet, Supabase y disponibilidad del backend. |
 
 Las boletas/facturas generadas por el sistema no son documentos validados ante
