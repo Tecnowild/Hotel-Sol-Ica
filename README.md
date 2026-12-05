@@ -185,6 +185,11 @@ more than one open shift per register, and makes opening, closing, and payment
 updates atomic. The RPC functions run with the caller's database permissions
 and continue to depend on the project's RLS policies.
 
+After that, run
+[`backend/migrations/20261205_caja_observacion_text.sql`](./backend/migrations/20261205_caja_observacion_text.sql)
+to allow the accumulated opening and closing notes to retain the full cash
+count details without exceeding the previous 200-character column limit.
+
 Factiliza is used to look up DNI and RUC data when creating a person or company,
 and when entering a new person or company in a reservation. Configure
 `FACTILIZA_TOKEN` in `backend/.env` (see `backend/.env.example`); keep this token

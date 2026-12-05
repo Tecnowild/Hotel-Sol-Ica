@@ -471,6 +471,9 @@ Editor SQL de Supabase conforme al README del proyecto y al esquema real:
 - `20261206_cuentas_cliente_email.sql`: correo opcional/único para cuentas.
 - `20261114_caja_transacciones.sql`: aperturas, cierres y operaciones de caja
   atómicas.
+- `20261205_caja_observacion_text.sql`: amplía las observaciones de caja a
+  texto para conservar el detalle acumulado del arqueo; se aplica después de
+  `20261114_caja_transacciones.sql`.
 
 Para habilitar cuentas públicas, aplica las migraciones de seguridad y
 clientes/portal en el orden indicado en [README.md](./README.md). La migración
