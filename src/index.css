@@ -555,6 +555,7 @@ textarea {
     position: absolute;
     top: 50%;
     right: 0;
+    pointer-events: none;
     color: var(--module-accent);
     font-size: clamp(6rem, 13vw, 10rem);
     line-height: 1;
